@@ -1,0 +1,212 @@
+{
+  "canary": "VRGB-CANARY-TAX-c04060",
+  "seed": 42,
+  "n_messages_per_cell": 20000,
+  "claim": "Content routing cost is O(payload); VRGB header routing is O(1). The gap is a deserialize tax proportional to payload size and reject rate.",
+  "sweep": [
+    {
+      "payload_size": 16,
+      "field_position": "first",
+      "content_bytes_touched_mean": 20.2,
+      "vrgb_bytes_touched_mean": 7,
+      "deserialize_tax_bytes": 13.2,
+      "content_latency_us": 0.1763,
+      "vrgb_latency_us": 0.2175,
+      "wallclock_speedup": 0.81
+    },
+    {
+      "payload_size": 16,
+      "field_position": "last",
+      "content_bytes_touched_mean": 30.2,
+      "vrgb_bytes_touched_mean": 7,
+      "deserialize_tax_bytes": 23.2,
+      "content_latency_us": 0.1799,
+      "vrgb_latency_us": 0.2216,
+      "wallclock_speedup": 0.81
+    },
+    {
+      "payload_size": 64,
+      "field_position": "first",
+      "content_bytes_touched_mean": 20.3,
+      "vrgb_bytes_touched_mean": 7,
+      "deserialize_tax_bytes": 13.3,
+      "content_latency_us": 0.1953,
+      "vrgb_latency_us": 0.232,
+      "wallclock_speedup": 0.84
+    },
+    {
+      "payload_size": 64,
+      "field_position": "last",
+      "content_bytes_touched_mean": 52,
+      "vrgb_bytes_touched_mean": 7,
+      "deserialize_tax_bytes": 45,
+      "content_latency_us": 0.1952,
+      "vrgb_latency_us": 0.2573,
+      "wallclock_speedup": 0.76
+    },
+    {
+      "payload_size": 256,
+      "field_position": "first",
+      "content_bytes_touched_mean": 20.3,
+      "vrgb_bytes_touched_mean": 7,
+      "deserialize_tax_bytes": 13.3,
+      "content_latency_us": 0.2253,
+      "vrgb_latency_us": 0.2037,
+      "wallclock_speedup": 1.11
+    },
+    {
+      "payload_size": 256,
+      "field_position": "last",
+      "content_bytes_touched_mean": 244,
+      "vrgb_bytes_touched_mean": 7,
+      "deserialize_tax_bytes": 237,
+      "content_latency_us": 0.236,
+      "vrgb_latency_us": 0.2157,
+      "wallclock_speedup": 1.09
+    },
+    {
+      "payload_size": 1024,
+      "field_position": "first",
+      "content_bytes_touched_mean": 20.2,
+      "vrgb_bytes_touched_mean": 7,
+      "deserialize_tax_bytes": 13.2,
+      "content_latency_us": 0.203,
+      "vrgb_latency_us": 0.2392,
+      "wallclock_speedup": 0.85
+    },
+    {
+      "payload_size": 1024,
+      "field_position": "last",
+      "content_bytes_touched_mean": 1012,
+      "vrgb_bytes_touched_mean": 7,
+      "deserialize_tax_bytes": 1005,
+      "content_latency_us": 0.4642,
+      "vrgb_latency_us": 0.2406,
+      "wallclock_speedup": 1.93
+    },
+    {
+      "payload_size": 4096,
+      "field_position": "first",
+      "content_bytes_touched_mean": 20.3,
+      "vrgb_bytes_touched_mean": 7,
+      "deserialize_tax_bytes": 13.3,
+      "content_latency_us": 0.1845,
+      "vrgb_latency_us": 0.239,
+      "wallclock_speedup": 0.77
+    },
+    {
+      "payload_size": 4096,
+      "field_position": "last",
+      "content_bytes_touched_mean": 4084,
+      "vrgb_bytes_touched_mean": 7,
+      "deserialize_tax_bytes": 4077,
+      "content_latency_us": 0.6995,
+      "vrgb_latency_us": 0.2456,
+      "wallclock_speedup": 2.85
+    },
+    {
+      "payload_size": 16384,
+      "field_position": "first",
+      "content_bytes_touched_mean": 20.2,
+      "vrgb_bytes_touched_mean": 7,
+      "deserialize_tax_bytes": 13.2,
+      "content_latency_us": 0.2001,
+      "vrgb_latency_us": 0.2067,
+      "wallclock_speedup": 0.97
+    },
+    {
+      "payload_size": 16384,
+      "field_position": "last",
+      "content_bytes_touched_mean": 16372,
+      "vrgb_bytes_touched_mean": 7,
+      "deserialize_tax_bytes": 16365,
+      "content_latency_us": 1.5476,
+      "vrgb_latency_us": 0.2599,
+      "wallclock_speedup": 5.95
+    },
+    {
+      "payload_size": 65536,
+      "field_position": "first",
+      "content_bytes_touched_mean": 20.3,
+      "vrgb_bytes_touched_mean": 7,
+      "deserialize_tax_bytes": 13.3,
+      "content_latency_us": 0.2905,
+      "vrgb_latency_us": 0.2289,
+      "wallclock_speedup": 1.27
+    },
+    {
+      "payload_size": 65536,
+      "field_position": "last",
+      "content_bytes_touched_mean": 65524,
+      "vrgb_bytes_touched_mean": 7,
+      "deserialize_tax_bytes": 65517,
+      "content_latency_us": 3.1155,
+      "vrgb_latency_us": 0.2283,
+      "wallclock_speedup": 13.65
+    },
+    {
+      "payload_size": 262144,
+      "field_position": "first",
+      "content_bytes_touched_mean": 20.2,
+      "vrgb_bytes_touched_mean": 7,
+      "deserialize_tax_bytes": 13.2,
+      "content_latency_us": 0.3001,
+      "vrgb_latency_us": 0.2112,
+      "wallclock_speedup": 1.42
+    },
+    {
+      "payload_size": 262144,
+      "field_position": "last",
+      "content_bytes_touched_mean": 262132,
+      "vrgb_bytes_touched_mean": 7,
+      "deserialize_tax_bytes": 262125,
+      "content_latency_us": 8.5673,
+      "vrgb_latency_us": 0.2187,
+      "wallclock_speedup": 39.18
+    },
+    {
+      "payload_size": 1048576,
+      "field_position": "first",
+      "content_bytes_touched_mean": 20.3,
+      "vrgb_bytes_touched_mean": 7,
+      "deserialize_tax_bytes": 13.3,
+      "content_latency_us": 0.2966,
+      "vrgb_latency_us": 0.2063,
+      "wallclock_speedup": 1.44
+    },
+    {
+      "payload_size": 1048576,
+      "field_position": "last",
+      "content_bytes_touched_mean": 1048564,
+      "vrgb_bytes_touched_mean": 7,
+      "deserialize_tax_bytes": 1048557,
+      "content_latency_us": 182.6164,
+      "vrgb_latency_us": 0.2388,
+      "wallclock_speedup": 764.57
+    }
+  ],
+  "wasted_work_64KB_field_last": [
+    {
+      "reject_rate": 0.5,
+      "wasted_content_bytes_per_1k": 32381961.0,
+      "wasted_vrgb_bytes_per_1k": 3459.0
+    },
+    {
+      "reject_rate": 0.9,
+      "wasted_content_bytes_per_1k": 59168172.0,
+      "wasted_vrgb_bytes_per_1k": 6321.0
+    },
+    {
+      "reject_rate": 0.99,
+      "wasted_content_bytes_per_1k": 64816341.0,
+      "wasted_vrgb_bytes_per_1k": 6924.0
+    },
+    {
+      "reject_rate": 0.999,
+      "wasted_content_bytes_per_1k": 65445371.0,
+      "wasted_vrgb_bytes_per_1k": 6992.0
+    }
+  ],
+  "scope_limit": "Advantage holds only when the routing property lives in the payload. Content baseline is a steelmanned early-exit byte scan. Wall-clock is single-threaded CPython and indicative only; bytes_touched is the invariant.",
+  "checksum": "e4c8be54b8d18237"
+}

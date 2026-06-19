@@ -1,5 +1,12 @@
 # VRGB Routing Benchmark Results
 
+> **Superseded.** This document is from the throughput-framing era and chases a
+> speedup multiplier (5x / 11.4x) — the one axis the VRGB spec explicitly
+> disclaims ("low-latency workloads will find the contract expensive"). The
+> current, honest cost claim is **the deserialize tax**: content routing is
+> O(payload), VRGB header routing is O(1). See
+> [benchmarks/RESULTS.md](benchmarks/RESULTS.md). Kept here for history.
+
 ## Executive Summary
 
 Python simulation of 1M events validates VRGB's core performance thesis but shows the 11.4x speedup claim is optimistic.

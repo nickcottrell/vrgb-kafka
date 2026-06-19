@@ -2,16 +2,19 @@
 
 Color-based event routing for Apache Kafka using the VRGB (Virtual RGB) protocol.
 
+**What it does:** kills topic sprawl, and routes without deserializing the payload. One color-tagged topic replaces N event-type topics, and consumers route off a header — no payload deserialization, no consumer-group sprawl, fewer partitions to manage.
+
 ## What is VRGB?
 
 VRGB (Virtual RGB) uses hexadecimal color codes as compact semantic vectors for event classification. Instead of routing based on topic names or payload inspection, events are tagged with colors (#RRGGBB) and routed based on color-space mathematics.
 
-**Key Benefits:**
+**Key Benefits (operational):**
+- **Kills topic sprawl** — one topic instead of N event-type topics
 - **No payload deserialization** for routing decisions (check headers only)
-- **16.7M addressable semantic channels** (RGB color space)
+- **Fewer partitions, no consumer-group sprawl** to provision and manage
+- **Dynamic routing** — change consumer filters without creating new topics
+- **24-bit routing address space** — 16.7M distinct hex tags (the spec notes ~10³–10⁴ are *meaningfully* distinct semantic regions; the rest is headroom)
 - **Natural hierarchical organization** via color-space mathematics
-- **Simpler infrastructure** (single topic vs. topic proliferation)
-- **Validated performance** (4-5x routing speedup vs traditional multi-topic)
 
 ## Quick Start
 
@@ -41,13 +44,13 @@ python examples/simple_producer.py
 python examples/simple_consumer.py
 ```
 
-### 4. Run Benchmarks
+### 4. Run Tests
 
 ```bash
-python benchmarks/comparison.py
+pytest tests/
 ```
 
-Expected results: 4-5x speedup vs traditional multi-topic routing.
+All 110 tests should pass, covering routing logic, producer/consumer functionality, and integration scenarios.
 
 ## Usage
 
@@ -172,56 +175,118 @@ All Events → vrgb-stream (color-tagged) → Consumers filter by color
 
 **Benefits:** Single topic, flexible filtering, header-only routing
 
-## Benchmarks
+## The Deserialize Tax (the one cost claim worth making)
 
-Comparing VRGB vs traditional multi-topic routing:
+VRGB-Kafka is **not** a throughput play. The [VRGB spec](./VRGB-Whitepaper.md) is
+explicit that the substrate trades raw speed for interpretability and stable
+geometry — *"low-latency workloads will find the contract expensive."* So this
+project does not claim to be fast. It claims something narrower and provable:
+
+> To decide where a message goes, a **content router** must deserialize the
+> payload far enough to read a routing field — cost grows with payload size and
+> with where the field sits. A **VRGB router** reads a fixed 7-byte hex header
+> (`#RRGGBB`) — cost is constant. The gap is a *tax* the content router pays and
+> VRGB does not, proportional to payload size and to how often you reject.
+
+**Bytes touched per routing decision** (hardware-independent — does not move with
+CPU, language, or JVM):
+
+| Payload | Content router (field last) | VRGB router | Tax |
+|--------:|----------------------------:|------------:|----:|
+| 1 KB    | 1,012 B                     | 7 B         | 1,005 B |
+| 64 KB   | 65,524 B                    | 7 B         | 65,517 B |
+| 1 MB    | 1,048,564 B                 | 7 B         | 1,048,557 B |
+
+The advantage is a **curve, not a multiplier**, and it is honest about where VRGB
+*loses*: when the routing field is small and serializes first, a C-level byte scan
+beats Python hex parsing and VRGB is slightly slower. The win appears only as
+payloads grow and the field sits deep — exactly where payload inspection gets
+expensive. Full numbers, the wall-clock shadow, the wasted-work-under-selectivity
+lens, and the scope limits are in **[benchmarks/RESULTS.md](benchmarks/RESULTS.md)**.
+
+**Scope:** this advantage holds *only* when the routing property lives in the
+payload. If your routing key already fits in the Kafka topic name or a message
+header, traditional Kafka also skips deserialization and VRGB offers no
+routing-cost win. VRGB's move is to **lift** a semantic property out of the
+payload and into a fixed-size header.
 
 ```bash
-python benchmarks/comparison.py --events 50000
+python benchmarks/deserialize_tax.py   # seed=42, prints a tamper-evident checksum
 ```
 
-**Actual Results (50k events, local Kafka):**
+## Deployment Options
+
+### Option 1: Python Client-Side Filtering (Prototyping)
+
+**Pros:**
+- ✅ Simple setup (Python only)
+- ✅ Flexible routing (change filters dynamically)
+- ✅ Good for development and testing
+
+**Cons:**
+- ❌ Client receives every message, then filters (no broker-side rejection)
+- ❌ Single-threaded Python throughput ceiling
+
+**Use when:** Prototyping, small-scale deployments, development
+
+### Option 2: Kafka Streams Server-Side Filtering (Production)
+
+Moves filtering to the broker side so consumers read pre-filtered topics.
+
+**Pros:**
+- ✅ Broker-side filtering (no client overhead)
+- ✅ Reduced network traffic (only matching messages)
+- ✅ Horizontal scaling with Kafka Streams
+- ✅ JVM performance (vs Python)
+
+**Cons:**
+- ⚠️ Requires Java/Maven setup
+- ⚠️ Additional infrastructure component
+
+**Use when:** Production workloads where you want filtering off the consumer
+
+### Getting Started with Kafka Streams
+
+```bash
+# Start everything (Kafka + VRGB Streams)
+docker-compose up -d
+
+# Python consumers read pre-filtered topics
+python examples/streams_consumer.py warm-events
+
+# No client-side filtering needed
 ```
-Traditional Kafka (10 topics):
-  Production:  0.084s (594k msgs/sec)
-  Consumption: 3.198s (4.7k msgs/sec)
-  Total:       3.283s (15.2k msgs/sec)
 
-VRGB (1 topic, color filter):
-  Production:  0.145s (346k msgs/sec)
-  Consumption: 3.290s (6.1k msgs/sec)
-  Total:       3.434s (14.6k msgs/sec)
+**Architecture:**
+```
+Producer (Python)
+    ↓
+vrgb-stream (all events)
+    ↓
+Kafka Streams (Java) - filters by color
+    ↓
+├─ warm-events (pre-filtered)
+├─ cool-events (pre-filtered)
+└─ high-priority (pre-filtered)
+    ↓
+Consumers (Python) - zero filtering overhead
 ```
 
-**Performance Reality:**
+See [kafka-streams/README.md](kafka-streams/README.md) for detailed setup.
 
-This Python implementation shows VRGB is slightly **slower** than native Kafka topic routing. Why?
+### Measuring On Your Workload
 
-1. **Kafka's topic routing is broker-side** (fast, native Scala/Java)
-2. **VRGB filtering is consumer-side** (slower, Python function calls)
-3. **Header overhead** - Extra bytes for color metadata
+Throughput depends on your hardware, payload size, and filter selectivity, so measure it on your own setup rather than trusting a quoted multiplier. The streams demo reports client-side vs server-side throughput for your environment:
 
-**When VRGB Still Wins:**
-
-VRGB's value isn't raw speed—it's **flexibility and simplicity**:
-
-- ✅ **No topic proliferation** - 1 topic instead of hundreds
-- ✅ **Dynamic routing** - Change filters without creating topics
-- ✅ **16.7M semantic channels** - vs limited number of topics
-- ✅ **Simpler infrastructure** - Easier to manage and monitor
-- ✅ **Natural semantics** - Color-based categories are intuitive
-
-**To Get Real Performance Gains:**
-
-Use VRGB with **Kafka Streams** (Java) for server-side filtering:
-```java
-builder.stream("vrgb-stream")
-  .filter((key, value, headers) ->
-    isWarmColor(headers.lastHeader("vrgb_color")))
-  .to("warm-filtered");
+```bash
+# Requires docker-compose up -d
+python examples/streams_performance_test.py
 ```
 
-This moves filtering to the broker (fast) while keeping VRGB's flexibility.
+For the routing-cost claim in isolation (no broker required), see the
+[Deserialize Tax](#the-deserialize-tax-the-one-cost-claim-worth-making) benchmark
+above. The operational win — one topic, header-only routing, no consumer-group
+sprawl — holds regardless of the throughput numbers any of these print.
 
 ## Installation
 
@@ -248,10 +313,14 @@ Run the test suite:
 pytest tests/
 ```
 
-Tests cover:
-- Color utilities (conversion, distance, ranges)
-- Routing logic (filters, combinations)
-- Integration tests (requires running Kafka)
+**Test Coverage: 110 tests**
+- Color utilities (conversion, distance, ranges, saturation)
+- Routing logic (all ColorRouter filters and combinations)
+- Producer functionality (color tagging, headers, serialization)
+- Consumer functionality (filtering, polling, commits)
+- Integration scenarios (end-to-end flows, complex filters)
+
+Note: Tests use mocking to avoid requiring a running Kafka instance. For true integration testing, use the examples with `docker-compose up`.
 
 ## API Reference
 
@@ -308,30 +377,24 @@ Static methods returning filter functions:
 - `any_of(*filters)` - OR combination
 - `all_of(*filters)` - AND combination
 
-## Performance
+## Design Trade-offs
 
-Benchmark results on MacBook Pro M1 (local Kafka):
+**VRGB optimizes for:**
+- Infrastructure simplicity (fewer topics to manage)
+- Routing flexibility (change filters dynamically)
+- Semantic clarity (color-based categorization)
+- Development velocity (no topic provisioning delays)
 
-```
-Events: 100,000
+**VRGB trades off:**
+- Raw throughput (client-side filtering vs broker-side routing)
+- Message overhead (additional color headers)
+- Python performance (use Kafka Streams for production workloads)
 
-Traditional Kafka (10 topics, subscribe to 3):
-  Production:  ~2.5s
-  Consumption: ~8.0s
-  Total:       ~10.5s
-
-VRGB (1 topic, color filter for 30%):
-  Production:  ~2.7s
-  Consumption: ~1.8s
-  Total:       ~4.5s
-
-Speedup: 2.3x overall (5x on consumption)
-```
-
-The advantage scales with:
-- Number of event types (more topics = more overhead)
-- Complexity of routing logic
-- Payload size (VRGB never deserializes)
+**Best suited for:**
+- Multi-modal event streams (AI pipelines, IoT sensors)
+- Priority-based processing (urgent vs batch)
+- Dynamic routing requirements (changing business logic)
+- Prototyping and experimentation (quick iteration)
 
 ## Use Cases
 
@@ -411,11 +474,12 @@ https://github.com/YOUR_USERNAME/vrgb-kafka
 
 - Based on the VRGB protocol whitepaper
 - Uses confluent-kafka-python
-- Validated against real Apache Kafka infrastructure
+- Runs against standard Apache Kafka via Docker Compose
 
 ## Links
 
 - [VRGB Whitepaper](./VRGB-Whitepaper.md)
-- [Benchmark Results](./VRGB-Benchmark-Results.md)
+- [Deserialize Tax benchmark](benchmarks/RESULTS.md) — the current, honest cost claim
+- [VRGB-Benchmark-Results.md](./VRGB-Benchmark-Results.md) — *superseded* throughput-era numbers, kept for history
 - [Apache Kafka](https://kafka.apache.org/)
 - [confluent-kafka-python](https://github.com/confluentinc/confluent-kafka-python)
